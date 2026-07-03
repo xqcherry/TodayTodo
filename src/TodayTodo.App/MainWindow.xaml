@@ -109,6 +109,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="36" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="TitleText"
@@ -125,7 +126,15 @@
                            FontSize="11"
                            Margin="10,0,0,0"
                            VerticalAlignment="Center" />
-                <Button Grid.Column="2" Content="X" Click="CloseClicked" Style="{StaticResource ChromeButton}" />
+                <Button x:Name="HistoryButton"
+                        Grid.Column="2"
+                        Content="历史"
+                        Click="HistoryClicked"
+                        Style="{StaticResource ActionButton}"
+                        Margin="6,0,8,0"
+                        Padding="8,2"
+                        VerticalAlignment="Center" />
+                <Button Grid.Column="3" Content="X" Click="CloseClicked" Style="{StaticResource ChromeButton}" />
             </Grid>
 
             <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="{StaticResource LineBrush}" Margin="2,0" />
@@ -154,7 +163,8 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="2"
+            <Border x:Name="TodayPanel"
+                    Grid.Row="2"
                     Background="{StaticResource SurfaceBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
@@ -214,6 +224,62 @@
                                    VerticalAlignment="Center"
                                    TextAlignment="Center" />
                     </DockPanel>
+                </Grid>
+            </Border>
+
+            <Border x:Name="HistoryPanel"
+                    Grid.Row="2"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1"
+                    Margin="10,4,10,4"
+                    Padding="8"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="28" />
+                        <RowDefinition Height="30" />
+                        <RowDefinition Height="126" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Button Content="返回今天"
+                                DockPanel.Dock="Right"
+                                Click="TodayClicked"
+                                Style="{StaticResource ActionButton}" />
+                        <TextBlock Text="历史 Todo"
+                                   Foreground="{StaticResource PrimaryBrush}"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontWeight="Bold"
+                                   FontSize="13"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ComboBox x:Name="HistoryDayList"
+                              Grid.Row="1"
+                              Height="24"
+                              Margin="0,3,0,3"
+                              Background="{StaticResource SurfaceDarkBrush}"
+                              Foreground="{StaticResource RedBrush}"
+                              BorderBrush="{StaticResource LineBrush}"
+                              FontFamily="Cascadia Mono"
+                              FontWeight="Bold"
+                              FontSize="12"
+                              SelectionChanged="HistoryDayChanged"
+                              shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    <Grid Grid.Row="2" Height="126" Margin="0,4,0,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <ItemsControl x:Name="HistoryTaskList" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="EmptyHistoryText"
+                                   Text="还没有历史任务"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Grid>
                 </Grid>
             </Border>
 

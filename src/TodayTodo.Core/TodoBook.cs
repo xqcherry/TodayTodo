@@ -44,6 +44,15 @@ public sealed class TodoBook
         return TasksFor(day).Where(task => !task.Completed).ToList();
     }
 
+    public IReadOnlyList<DateOnly> HistoryDaysBefore(DateOnly day)
+    {
+        return Days
+            .Where(entry => entry.Value.Count > 0 && DateOnly.TryParse(entry.Key, out var parsedDay) && parsedDay < day)
+            .Select(entry => DateOnly.Parse(entry.Key))
+            .OrderDescending()
+            .ToList();
+    }
+
     public void MoveUnfinished(DateOnly sourceDay, DateOnly targetDay)
     {
         foreach (var task in UnfinishedFor(sourceDay))

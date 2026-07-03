@@ -14,6 +14,9 @@ public partial class MainWindow : Window
     private readonly JsonTodoStore _store = new();
     private readonly TodoBook _book;
     private int _todayPageIndex;
+    private bool _showingHistory;
+    private bool _refreshingHistory;
+    private DateOnly? _selectedHistoryDay;
 
     public MainWindow()
     {
@@ -43,20 +46,23 @@ public partial class MainWindow : Window
     {
         TitleText.Text = RetroConsoleLabels.WindowTitle;
         DateText.Text = _today.ToString("yyyy-MM-dd ddd");
+        HistoryButton.Content = _showingHistory ? "今天" : "历史";
         RenderYesterday();
         RenderToday();
+        RenderHistory();
         RenderCompletion();
     }
 
     private void RenderYesterday()
     {
         var tasks = _book.UnfinishedFor(_yesterday);
-        YesterdayBox.Visibility = tasks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        YesterdayBox.Visibility = !_showingHistory && tasks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         YesterdayTitle.Text = $"昨天还有 {tasks.Count} 项未完成";
     }
 
     private void RenderToday()
     {
+        TodayPanel.Visibility = _showingHistory ? Visibility.Collapsed : Visibility.Visible;
         var tasks = _book.TasksFor(_today);
         EmptyTodayText.Visibility = tasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         TodayList.Visibility = tasks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -73,6 +79,61 @@ public partial class MainWindow : Window
         PreviousPageButton.IsEnabled = page.HasPrevious;
         NextPageButton.IsEnabled = page.HasNext;
         PageText.Text = $"{page.PageIndex + 1} / {page.TotalPages}";
+    }
+
+    private void RenderHistory()
+    {
+        HistoryPanel.Visibility = _showingHistory ? Visibility.Visible : Visibility.Collapsed;
+        if (!_showingHistory)
+        {
+            return;
+        }
+
+        var historyDays = _book.HistoryDaysBefore(_today);
+        if (_selectedHistoryDay is null || !historyDays.Contains(_selectedHistoryDay.Value))
+        {
+            _selectedHistoryDay = historyDays.Count == 0 ? null : historyDays[0];
+        }
+
+        _refreshingHistory = true;
+        HistoryDayList.Items.Clear();
+        foreach (var day in historyDays)
+        {
+            HistoryDayList.Items.Add(new ComboBoxItem
+            {
+                Content = day.ToString("yyyy-MM-dd ddd"),
+                Tag = day,
+                Background = Brush(RetroConsoleTheme.SurfaceDark),
+                Foreground = Brush(RetroConsoleTheme.Danger),
+            });
+        }
+
+        HistoryDayList.SelectedIndex = _selectedHistoryDay is null
+            ? -1
+            : historyDays.ToList().IndexOf(_selectedHistoryDay.Value);
+        _refreshingHistory = false;
+
+        RenderHistoryTasks();
+    }
+
+    private void RenderHistoryTasks()
+    {
+        HistoryTaskList.Items.Clear();
+        if (_selectedHistoryDay is null)
+        {
+            EmptyHistoryText.Visibility = Visibility.Visible;
+            HistoryTaskList.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var tasks = _book.TasksFor(_selectedHistoryDay.Value);
+        EmptyHistoryText.Visibility = tasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HistoryTaskList.Visibility = tasks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        foreach (var task in tasks)
+        {
+            HistoryTaskList.Items.Add(BuildReadOnlyTaskRow(task));
+        }
     }
 
     private UIElement BuildTaskRow(TodoTask task)
@@ -137,6 +198,51 @@ public partial class MainWindow : Window
         return row;
     }
 
+    private UIElement BuildReadOnlyTaskRow(TodoTask task)
+    {
+        var row = new Grid { Height = RetroConsoleLayout.TodoRowHeight };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var check = new Border
+        {
+            Width = 18,
+            Height = 18,
+            BorderThickness = new Thickness(1),
+            BorderBrush = task.Completed ? Brush(RetroConsoleTheme.Muted) : Brush(RetroConsoleTheme.Primary),
+            Background = Brush(RetroConsoleTheme.SurfaceDark),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            Child = new TextBlock
+            {
+                Text = task.Completed ? "✓" : "",
+                Foreground = Brush(RetroConsoleTheme.Primary),
+                FontFamily = new FontFamily("Cascadia Mono"),
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        Grid.SetColumn(check, 0);
+
+        var text = new TextBlock
+        {
+            Text = task.Text,
+            Foreground = task.Completed ? Brush(RetroConsoleTheme.Muted) : Brush(RetroConsoleTheme.Text),
+            FontFamily = new FontFamily("Microsoft YaHei UI"),
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextDecorations = task.Completed ? TextDecorations.Strikethrough : null,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        Grid.SetColumn(text, 1);
+
+        row.Children.Add(check);
+        row.Children.Add(text);
+        return row;
+    }
+
     private void RenderCompletion()
     {
         var (completed, total, percent) = _book.Completion(_today);
@@ -195,6 +301,32 @@ public partial class MainWindow : Window
     {
         _todayPageIndex++;
         Refresh();
+    }
+
+    private void HistoryClicked(object sender, RoutedEventArgs e)
+    {
+        _showingHistory = !_showingHistory;
+        Refresh();
+    }
+
+    private void TodayClicked(object sender, RoutedEventArgs e)
+    {
+        _showingHistory = false;
+        Refresh();
+    }
+
+    private void HistoryDayChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshingHistory)
+        {
+            return;
+        }
+
+        if (HistoryDayList.SelectedItem is ComboBoxItem { Tag: DateOnly day })
+        {
+            _selectedHistoryDay = day;
+            RenderHistoryTasks();
+        }
     }
 
     private void DeleteYesterdayClicked(object sender, RoutedEventArgs e)

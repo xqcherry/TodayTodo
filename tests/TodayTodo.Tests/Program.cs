@@ -10,8 +10,10 @@ var tests = new List<(string Name, Action Body)>
     ("retro console theme uses black and green palette", RetroConsoleThemeUsesBlackAndGreenPalette),
     ("retro console title is plain text without slashes", RetroConsoleTitleIsPlainTextWithoutSlashes),
     ("retro console layout reserves five visible todo rows", RetroConsoleLayoutReservesFiveVisibleTodoRows),
+    ("history date combo uses dark background and red text", HistoryDateComboUsesDarkBackgroundAndRedText),
     ("todo pager returns five tasks per page", TodoPagerReturnsFiveTasksPerPage),
     ("todo pager clamps page index", TodoPagerClampsPageIndex),
+    ("history days returns past days newest first", HistoryDaysReturnsPastDaysNewestFirst),
     ("mock data contains yesterday unfinished tasks for transfer", MockDataContainsYesterdayUnfinishedTasksForTransfer),
 };
 
@@ -140,6 +142,15 @@ static void RetroConsoleLayoutReservesFiveVisibleTodoRows()
     AssertEqual(232, RetroConsoleLayout.TodayPanelHeight);
 }
 
+static void HistoryDateComboUsesDarkBackgroundAndRedText()
+{
+    var xaml = File.ReadAllText(Path.Combine("src", "TodayTodo.App", "MainWindow.xaml"));
+
+    AssertTrue(xaml.Contains("x:Name=\"HistoryDayList\""), "history date selector should use the date combo box");
+    AssertTrue(xaml.Contains("Foreground=\"{StaticResource RedBrush}\""), "history date selector should render date text in red");
+    AssertTrue(xaml.Contains("Background=\"{StaticResource SurfaceDarkBrush}\""), "history date selector should use the same dark background as the today input");
+}
+
 static void TodoPagerReturnsFiveTasksPerPage()
 {
     var tasks = Enumerable.Range(1, 12).Select(index => TodoTask.Create($"Task {index}")).ToList();
@@ -163,6 +174,20 @@ static void TodoPagerClampsPageIndex()
     AssertEqual(0, belowRange.PageIndex);
     AssertEqual(1, aboveRange.PageIndex);
     AssertSequence(["Task 6"], aboveRange.Tasks.Select(task => task.Text));
+}
+
+static void HistoryDaysReturnsPastDaysNewestFirst()
+{
+    var book = new TodoBook();
+    var today = new DateOnly(2026, 7, 3);
+    book.AddTask(today, "Today task");
+    book.AddTask(today.AddDays(-2), "Older task");
+    book.AddTask(today.AddDays(-1), "Yesterday task");
+    book.AddTask(today.AddDays(1), "Future task");
+
+    var historyDays = book.HistoryDaysBefore(today);
+
+    AssertSequence(new[] { today.AddDays(-1), today.AddDays(-2) }, historyDays);
 }
 
 static void MockDataContainsYesterdayUnfinishedTasksForTransfer()
